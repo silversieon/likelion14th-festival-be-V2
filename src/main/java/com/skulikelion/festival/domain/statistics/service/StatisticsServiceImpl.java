@@ -29,6 +29,7 @@ import com.skulikelion.festival.domain.statistics.repository.projection.BoothSal
 import com.skulikelion.festival.domain.statistics.repository.projection.DailySalesRow;
 import com.skulikelion.festival.domain.statistics.repository.projection.HourlySalesRow;
 import com.skulikelion.festival.domain.statistics.repository.projection.MenuSalesRow;
+import com.skulikelion.festival.domain.statistics.repository.projection.SalesSummaryRow;
 import com.skulikelion.festival.global.common.pagenation.CursorCodec;
 import com.skulikelion.festival.global.common.pagenation.CursorPage;
 import com.skulikelion.festival.global.common.pagenation.CursorPageResponse;
@@ -64,7 +65,11 @@ public class StatisticsServiceImpl implements StatisticsService {
   @Override
   @Transactional(readOnly = true)
   public SalesSummaryResponse getSalesSummary() {
-    return statisticsRepository.findSalesSummary();
+    SalesSummaryRow row = statisticsRepository.findSalesSummary();
+    return SalesSummaryResponse.builder()
+        .totalOrders(row.getTotalOrders())
+        .totalSales(row.getTotalSales())
+        .build();
   }
 
   @Override

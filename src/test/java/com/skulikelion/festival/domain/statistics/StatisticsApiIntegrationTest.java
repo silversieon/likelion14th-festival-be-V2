@@ -143,7 +143,8 @@ class StatisticsApiIntegrationTest extends IntegrationTestSupport {
     }
     if ("COMPLETED".equals(status)) {
       // 운영 경로처럼 완료 시점에 매출 집계를 반영한다 (LLD-0008 13.2 I4)
-      salesSummaryService.applyStatusChange(orderId, OrderStatus.COOKING, OrderStatus.COMPLETED);
+      salesSummaryService.applyStatusChange(
+          orderId, completedAt, totalOrderPrice, OrderStatus.COOKING, OrderStatus.COMPLETED);
     }
   }
 
@@ -200,6 +201,59 @@ class StatisticsApiIntegrationTest extends IntegrationTestSupport {
     } finally {
       jdbcTemplate.update("DELETE FROM menu_sales_summary WHERE booth_menu_id = ?", menu.getId());
       jdbcTemplate.update("DELETE FROM booth_sales_summary WHERE booth_id = ?", booth.getId());
+    }
+  }
+
+  @Test
+  @DisplayName("총계·일별·시간대별은 원본 주문이 아니라 시 단위 매출 집계를 읽는다")
+  void salesTrendApisReadHourlySummary() throws Exception {
+    LocalDateTime bucket = LocalDateTime.of(1998, 3, 3, 21, 0);
+    String before =
+        mockMvc
+            .perform(get("/api/statistics/sales/summary").with(admin()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    jdbcTemplate.update(
+        "INSERT INTO hourly_sales_summary (sales_hour, total_sales, order_count) VALUES (?, 777000, 7)",
+        Timestamp.valueOf(bucket));
+    try {
+      String after =
+          mockMvc
+              .perform(get("/api/statistics/sales/summary").with(admin()))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(readLong(after, "$.data.totalOrders") - readLong(before, "$.data.totalOrders"))
+          .isEqualTo(7L);
+      assertThat(readLong(after, "$.data.totalSales") - readLong(before, "$.data.totalSales"))
+          .isEqualTo(777000L);
+
+      mockMvc
+          .perform(
+              get("/api/statistics/sales/daily")
+                  .param("startDate", "1998-03-03")
+                  .param("endDate", "1998-03-03")
+                  .with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data[0].totalSales").value(777000))
+          .andExpect(jsonPath("$.data[0].orderCount").value(7));
+
+      mockMvc
+          .perform(
+              get("/api/statistics/sales/hourly")
+                  .param("startDate", "1998-03-03")
+                  .param("endDate", "1998-03-03")
+                  .with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(
+              jsonPath("$.data[?(@.hour == 21)].totalSales").value(Matchers.contains(777000)))
+          .andExpect(jsonPath("$.data[?(@.hour == 21)].orderCount").value(Matchers.contains(7)));
+    } finally {
+      jdbcTemplate.update(
+          "DELETE FROM hourly_sales_summary WHERE sales_hour = ?", Timestamp.valueOf(bucket));
     }
   }
 

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -192,5 +193,36 @@ class SalesSummaryRepositoryIntegrationTest extends IntegrationTestSupport {
     assertThat(zero).isNotNull();
     assertThat(longOf(zero, "order_count")).isZero();
     assertThat(longOf(menuSummary(menu), "quantity")).isZero();
+  }
+
+  private Map<String, Object> hourlySummary(LocalDateTime salesHour) {
+    List<Map<String, Object>> rows =
+        jdbcTemplate.queryForList(
+            "SELECT total_sales, order_count FROM hourly_sales_summary WHERE sales_hour = ?",
+            salesHour);
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  @Test
+  @DisplayName("시 버킷은 같은 시끼리 누적되고, -1 반영하면 빠지며, 다른 시는 다른 행이 된다")
+  void appliesHourlySalesPerBucket() {
+    LocalDateTime nineteen = LocalDateTime.of(1999, 5, 13, 19, 0);
+    LocalDateTime twenty = LocalDateTime.of(1999, 5, 13, 20, 0);
+
+    salesSummaryRepository.applyHourlySales(nineteen, 12000L, 1);
+    salesSummaryRepository.applyHourlySales(nineteen, 8000L, 1);
+    salesSummaryRepository.applyHourlySales(twenty, 5000L, 1);
+
+    Map<String, Object> at19 = hourlySummary(nineteen);
+    assertThat(at19).isNotNull();
+    assertThat(longOf(at19, "total_sales")).isEqualTo(20000L);
+    assertThat(longOf(at19, "order_count")).isEqualTo(2L);
+    assertThat(longOf(hourlySummary(twenty), "total_sales")).isEqualTo(5000L);
+
+    salesSummaryRepository.applyHourlySales(nineteen, 8000L, -1);
+
+    Map<String, Object> reverted = hourlySummary(nineteen);
+    assertThat(longOf(reverted, "total_sales")).isEqualTo(12000L);
+    assertThat(longOf(reverted, "order_count")).isEqualTo(1L);
   }
 }

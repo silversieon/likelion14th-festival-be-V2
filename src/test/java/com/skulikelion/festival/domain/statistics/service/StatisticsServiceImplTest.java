@@ -42,6 +42,7 @@ import com.skulikelion.festival.domain.statistics.repository.projection.BoothSal
 import com.skulikelion.festival.domain.statistics.repository.projection.DailySalesRow;
 import com.skulikelion.festival.domain.statistics.repository.projection.HourlySalesRow;
 import com.skulikelion.festival.domain.statistics.repository.projection.MenuSalesRow;
+import com.skulikelion.festival.domain.statistics.repository.projection.SalesSummaryRow;
 import com.skulikelion.festival.global.common.pagenation.CursorCodec;
 import com.skulikelion.festival.global.common.pagenation.CursorPageResponse;
 import com.skulikelion.festival.global.exception.CustomException;
@@ -179,14 +180,17 @@ class StatisticsServiceImplTest {
   class GetSalesSummary {
 
     @Test
-    @DisplayName("리포지토리가 준 총계를 그대로 반환한다")
+    @DisplayName("리포지토리가 준 총계를 응답으로 옮긴다")
     void returnsRepositorySummary() {
-      SalesSummaryResponse expected = new SalesSummaryResponse(3L, 45000L);
-      given(statisticsRepository.findSalesSummary()).willReturn(expected);
+      SalesSummaryRow row = org.mockito.Mockito.mock(SalesSummaryRow.class);
+      given(row.getTotalOrders()).willReturn(3L);
+      given(row.getTotalSales()).willReturn(45000L);
+      given(statisticsRepository.findSalesSummary()).willReturn(row);
 
       SalesSummaryResponse result = statisticsService.getSalesSummary();
 
-      assertThat(result).isSameAs(expected);
+      assertThat(result.getTotalOrders()).isEqualTo(3L);
+      assertThat(result.getTotalSales()).isEqualTo(45000L);
     }
   }
 

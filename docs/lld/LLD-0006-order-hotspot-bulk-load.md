@@ -327,6 +327,7 @@ INTO TABLE order_item_units FIELDS TERMINATED BY '\t' LINES TERMINATED BY '\n'
 - **실패 시**: `load.py`는 실패한 묶음에서 멈추고 묶음 번호를 출력한다. 그 묶음의 id 구간(manifest)을 `rollback.py --chunk`로 지운 뒤 `load.py --from-chunk`로 이어서 넣는다
 - **단계 롤백**: manifest의 id 구간을 `order_item_units` → `order_items` → `orders` 순으로 **5만 행씩** `DELETE ... WHERE id BETWEEN ? AND ?`. CASCADE에 맡기지 않는다 — 한 문장이 수백만 행을 잠그기 때문 (ADR-0004)
 - 롤백은 **가장 최근 단계부터** 한다 (다음 단계는 앞 단계 건수를 전제로 쿼터를 계산했다)
+- **적재·롤백 직후 매출 사전 집계 재집계 (필수, 2026-11-30 추가 — ADR-0006, LLD-0008)**: LOAD DATA와 롤백 DELETE는 애플리케이션을 거치지 않으므로 `booth_sales_summary`·`menu_sales_summary`가 갱신되지 않는다. 단계마다 마지막에 `docker exec -i mysql mysql -uroot -p1234 festival2 < scripts/perf/rebuild_sales_summary.sql`을 실행하고, 출력되는 `booth_mismatch`·`menu_mismatch`가 둘 다 0인지 확인한다. 이 단계를 빼면 통계 API가 적재 전 숫자를 보여 준다
 
 ### 7.3 ERD 갱신
 

@@ -44,6 +44,7 @@ import com.skulikelion.festival.domain.order.repository.OrderItemRepository;
 import com.skulikelion.festival.domain.order.repository.OrderItemUnitRepository;
 import com.skulikelion.festival.domain.order.repository.OrderRepository;
 import com.skulikelion.festival.domain.order.service.processor.OrderProcessor;
+import com.skulikelion.festival.domain.statistics.service.SalesSummaryService;
 import com.skulikelion.festival.global.common.pagenation.CursorPage;
 import com.skulikelion.festival.global.common.pagenation.CursorPageResponse;
 import com.skulikelion.festival.global.exception.CustomException;
@@ -69,6 +70,7 @@ public class OrderServiceImpl implements OrderService {
   private final OrderItemUnitRepository orderItemUnitRepository;
   private final OrderProcessor orderProcessor;
   private final BoothOwnershipValidator boothOwnershipValidator;
+  private final SalesSummaryService salesSummaryService;
 
   @Override
   @Idempotent(idempotencyKey = "#idempotencyKey", strategy = IdempotencyType.WRITETHROUGHFALLBACK)
@@ -275,6 +277,7 @@ public class OrderServiceImpl implements OrderService {
         orderId,
         previousStatus,
         newOrderStatus);
+    salesSummaryService.applyStatusChange(orderId, previousStatus, newOrderStatus);
     eventPublisher.publishEvent(
         new OrderStatusChangedEvent(booth.getId(), orderId, previousStatus, newOrderStatus, order));
   }

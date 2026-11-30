@@ -37,6 +37,8 @@ import com.skulikelion.festival.domain.booth.enums.MenuCategory;
 import com.skulikelion.festival.domain.booth.enums.TimeType;
 import com.skulikelion.festival.domain.booth.repository.BoothMenuRepository;
 import com.skulikelion.festival.domain.booth.repository.BoothRepository;
+import com.skulikelion.festival.domain.order.entity.enums.OrderStatus;
+import com.skulikelion.festival.domain.statistics.service.SalesSummaryService;
 import com.skulikelion.festival.domain.support.IntegrationTestSupport;
 import com.skulikelion.festival.domain.university.entity.Department;
 import com.skulikelion.festival.domain.university.entity.University;
@@ -64,6 +66,7 @@ class StatisticsApiIntegrationTest extends IntegrationTestSupport {
   @Autowired private BoothRepository boothRepository;
   @Autowired private BoothMenuRepository boothMenuRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private SalesSummaryService salesSummaryService;
 
   private MockMvc mockMvc;
 
@@ -138,6 +141,10 @@ class StatisticsApiIntegrationTest extends IntegrationTestSupport {
           orderId,
           item.menu().getId());
     }
+    if ("COMPLETED".equals(status)) {
+      // 운영 경로처럼 완료 시점에 매출 집계를 반영한다 (LLD-0008 13.2 I4)
+      salesSummaryService.applyStatusChange(orderId, OrderStatus.COOKING, OrderStatus.COMPLETED);
+    }
   }
 
   private void saveCompletedOrder(LocalDateTime completedAt, Item... items) {
@@ -146,6 +153,54 @@ class StatisticsApiIntegrationTest extends IntegrationTestSupport {
 
   private long readLong(String json, String path) {
     return ((Number) JsonPath.read(json, path)).longValue();
+  }
+
+  @Test
+  @DisplayName("순위 API 4종은 원본 주문이 아니라 매출 집계 테이블을 읽는다")
+  void rankingApisReadSalesSummaryTables() throws Exception {
+    Booth booth = saveBooth(saveUniversity("집계전용대학교"), "집계전용학과");
+    BoothMenu menu = saveMenu(booth, "집계전용메뉴", 1000);
+    jdbcTemplate.update(
+        "INSERT INTO booth_sales_summary (booth_id, total_sales, order_count, total_quantity)"
+            + " VALUES (?, 9000000000000, 3, 7)",
+        booth.getId());
+    jdbcTemplate.update(
+        "INSERT INTO menu_sales_summary (booth_menu_id, quantity, sales)"
+            + " VALUES (?, 9000000000, 9000000000000)",
+        menu.getId());
+    try {
+      mockMvc
+          .perform(get("/api/statistics/booths/top").with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data[0].boothId").value(booth.getId()))
+          .andExpect(jsonPath("$.data[0].rank").value(1))
+          .andExpect(jsonPath("$.data[0].totalSales").value(9_000_000_000_000L))
+          .andExpect(jsonPath("$.data[0].orderCount").value(3));
+
+      mockMvc
+          .perform(
+              get("/api/statistics/booths/search").param("universityName", "집계전용").with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].boothId").value(booth.getId()))
+          .andExpect(jsonPath("$.data.items[0].rank").value(1))
+          .andExpect(jsonPath("$.data.items[0].totalQuantity").value(7));
+
+      mockMvc
+          .perform(get("/api/statistics/menus/top").param("sortType", "QUANTITY").with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data[0].boothMenuId").value(menu.getId()))
+          .andExpect(jsonPath("$.data[0].quantity").value(9_000_000_000L));
+
+      mockMvc
+          .perform(
+              get("/api/statistics/booths/menus").param("universityName", "집계전용").with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].boothMenuId").value(menu.getId()))
+          .andExpect(jsonPath("$.data.items[0].sales").value(9_000_000_000_000L));
+    } finally {
+      jdbcTemplate.update("DELETE FROM menu_sales_summary WHERE booth_menu_id = ?", menu.getId());
+      jdbcTemplate.update("DELETE FROM booth_sales_summary WHERE booth_id = ?", booth.getId());
+    }
   }
 
   @Test

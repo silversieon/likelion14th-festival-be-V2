@@ -23,6 +23,9 @@ import com.skulikelion.festival.domain.statistics.repository.projection.MenuSale
  * <p>저장할 것이 없어 {@code JpaRepository}가 아니라 최상위 {@link Repository}를 쓴다. 집계 대상은 항상 {@code COMPLETED}
  * 주문이며 기준 시각은 {@code completed_at}이다. 순위는 MySQL 8 윈도 함수({@code ROW_NUMBER})로 매긴다. (LLD-0005 8.1)
  *
+ * <p>부스·메뉴 매출 순위는 원본 주문을 다시 집계하지 않고 주문 완료 시점에 쌓아 둔 사전 집계 테이블({@code booth_sales_summary}, {@code
+ * menu_sales_summary})을 읽는다. (ADR-0006, LLD-0008 8.1)
+ *
  * <p>검색어 인자는 서비스에서 LIKE 이스케이프(문자 {@code !})를 마친 값이다.
  *
  * @since 2026.10.10
@@ -76,10 +79,32 @@ public interface StatisticsRepository extends Repository<Order, Long> {
   List<HourlySalesRow> findHourlySales(
       @Param("startAt") LocalDateTime startAt, @Param("endAt") LocalDateTime endAt);
 
-  /** 완료 주문이 있는 부스만 매출 순위대로 {@code limit}개. */
+  /**
+   * 완료 주문이 있는 부스만 매출 순위대로 {@code limit}개. 정렬 인덱스에서 {@code limit}행만 먼저 자르고 그 행에만 순위를 매긴다 — 전체 부스에
+   * 순위를 매기지 않는다.
+   */
   @Query(
       value =
-          RANKED_BOOTH_SALES + "WHERE ranked.orderCount > 0 ORDER BY ranked.salesRank LIMIT :limit",
+          """
+          SELECT ROW_NUMBER() OVER (ORDER BY t.total_sales DESC, t.booth_id ASC) AS salesRank,
+                 t.booth_id AS boothId,
+                 u.name AS universityName,
+                 d.name AS departmentName,
+                 t.total_sales AS totalSales,
+                 t.order_count AS orderCount,
+                 t.total_quantity AS totalQuantity
+          FROM (
+            SELECT booth_id, total_sales, order_count, total_quantity
+            FROM booth_sales_summary
+            WHERE order_count > 0
+            ORDER BY total_sales DESC, booth_id ASC
+            LIMIT :limit
+          ) t
+          JOIN booth b ON b.id = t.booth_id
+          JOIN departments d ON d.id = b.department_id
+          JOIN universities u ON u.id = d.university_id
+          ORDER BY salesRank
+          """,
       nativeQuery = true)
   List<BoothSalesRow> findTopBoothSales(@Param("limit") int limit);
 
@@ -129,10 +154,7 @@ public interface StatisticsRepository extends Repository<Order, Long> {
           JOIN booth b ON b.id = bm.booth_id
           JOIN departments d ON d.id = b.department_id
           JOIN universities u ON u.id = d.university_id
-          LEFT JOIN ("""
-              + MENU_SALES
-              + """
-          ) s ON s.booth_menu_id = bm.id
+          LEFT JOIN menu_sales_summary s ON s.booth_menu_id = bm.id
           WHERE u.name LIKE CONCAT(:universityName, '%') ESCAPE '!'
             AND (:boothName IS NULL OR d.name LIKE CONCAT(:boothName, '%') ESCAPE '!')
           ) r
@@ -155,34 +177,40 @@ public interface StatisticsRepository extends Repository<Order, Long> {
   @Query(
       value =
           """
-          SELECT ROW_NUMBER() OVER (ORDER BY s.quantity DESC, s.sales DESC, bm.id ASC) AS menuRank,
+          SELECT ROW_NUMBER() OVER (ORDER BY s.quantity DESC, s.sales DESC, s.booth_menu_id ASC) AS menuRank,
           """
-              + TOP_MENU_COLUMNS_AND_JOINS
-              + "ORDER BY menuRank LIMIT :limit",
+              + TOP_MENU_COLUMNS
+              + """
+              FROM (
+                SELECT booth_menu_id, quantity, sales
+                FROM menu_sales_summary
+                WHERE quantity > 0
+                ORDER BY quantity DESC, sales DESC, booth_menu_id ASC
+                LIMIT :limit
+              ) s
+              """
+              + TOP_MENU_JOINS,
       nativeQuery = true)
   List<MenuSalesRow> findTopMenusByQuantity(@Param("limit") int limit);
 
   @Query(
       value =
           """
-          SELECT ROW_NUMBER() OVER (ORDER BY s.sales DESC, s.quantity DESC, bm.id ASC) AS menuRank,
+          SELECT ROW_NUMBER() OVER (ORDER BY s.sales DESC, s.quantity DESC, s.booth_menu_id ASC) AS menuRank,
           """
-              + TOP_MENU_COLUMNS_AND_JOINS
-              + "ORDER BY menuRank LIMIT :limit",
+              + TOP_MENU_COLUMNS
+              + """
+              FROM (
+                SELECT booth_menu_id, quantity, sales
+                FROM menu_sales_summary
+                WHERE quantity > 0
+                ORDER BY sales DESC, quantity DESC, booth_menu_id ASC
+                LIMIT :limit
+              ) s
+              """
+              + TOP_MENU_JOINS,
       nativeQuery = true)
   List<MenuSalesRow> findTopMenusBySales(@Param("limit") int limit);
-
-  /** 메뉴별 완료 주문 판매량·수익. 팔린 메뉴만 나온다. */
-  String MENU_SALES =
-      """
-      SELECT oi.booth_menu_id,
-             SUM(oi.quantity) AS quantity,
-             SUM(oi.total_order_item_price) AS sales
-      FROM order_items oi
-      JOIN orders o ON o.id = oi.order_id
-      WHERE o.order_status = 'COMPLETED'
-      GROUP BY oi.booth_menu_id
-      """;
 
   /** 전체 부스(주문 없는 부스 포함)에 매출 순위를 매긴 파생 테이블 {@code ranked}. 뒤에 WHERE/ORDER BY를 붙여 쓴다. */
   String RANKED_BOOTH_SALES =
@@ -198,22 +226,12 @@ public interface StatisticsRepository extends Repository<Order, Long> {
         FROM booth b
         JOIN departments d ON d.id = b.department_id
         JOIN universities u ON u.id = d.university_id
-        LEFT JOIN (
-          SELECT bm.booth_id,
-                 SUM(oi.total_order_item_price) AS total_sales,
-                 COUNT(DISTINCT oi.order_id) AS order_count,
-                 SUM(oi.quantity) AS total_quantity
-          FROM order_items oi
-          JOIN orders o ON o.id = oi.order_id
-          JOIN booth_menu bm ON bm.id = oi.booth_menu_id
-          WHERE o.order_status = 'COMPLETED'
-          GROUP BY bm.booth_id
-        ) s ON s.booth_id = b.id
+        LEFT JOIN booth_sales_summary s ON s.booth_id = b.id
       ) ranked
       """;
 
-  /** 메뉴 TOP 쿼리의 SELECT 나머지 컬럼과 FROM 절. 앞에 순위 컬럼, 뒤에 ORDER BY/LIMIT을 붙여 쓴다. */
-  String TOP_MENU_COLUMNS_AND_JOINS =
+  /** 메뉴 TOP 쿼리의 순위 다음 SELECT 컬럼. 상위 N건 파생 테이블 {@code s}를 전제한다. */
+  String TOP_MENU_COLUMNS =
       """
              b.id AS boothId,
              bm.id AS boothMenuId,
@@ -222,13 +240,15 @@ public interface StatisticsRepository extends Repository<Order, Long> {
              bm.name_ko AS menuName,
              s.quantity AS quantity,
              s.sales AS sales
-      FROM ("""
-          + MENU_SALES
-          + """
-      ) s
+      """;
+
+  /** 메뉴 TOP 쿼리의 상위 N건 {@code s} 뒤에 붙는 이름 조인과 정렬. N건에만 PK 조인한다. */
+  String TOP_MENU_JOINS =
+      """
       JOIN booth_menu bm ON bm.id = s.booth_menu_id
       JOIN booth b ON b.id = bm.booth_id
       JOIN departments d ON d.id = b.department_id
       JOIN universities u ON u.id = d.university_id
+      ORDER BY menuRank
       """;
 }

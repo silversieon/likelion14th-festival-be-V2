@@ -28,6 +28,7 @@ public enum OrderErrorCode implements BaseErrorCode {
       "ORDER_4009", "조리 중이 아닌 상품은 서빙 상태를 변경할 수 없습니다.", HttpStatus.BAD_REQUEST),
   ORDER_MENU_TIME_TYPE_NOT_AVAILABLE(
       "ORDER_40010", "현재 주문할 수 없는 시간대의 상품을 주문했습니다.", HttpStatus.BAD_REQUEST),
+  ORDER_MENU_NOT_IN_BOOTH("ORDER_40011", "해당 부스의 메뉴가 아닌 메뉴가 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
   BOOTH_ACCESS_DENIED("ORDER4031", "해당 부스에 대한 접근이 거부되었습니다.", HttpStatus.FORBIDDEN),
   ORDER_NOT_FOUND("ORDER4041", "주문을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   ORDER_ITEM_UNIT_NOT_FOUND("ORDER4042", "주문 상세 개별 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

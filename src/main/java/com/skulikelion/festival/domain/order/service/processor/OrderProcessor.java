@@ -74,6 +74,7 @@ public class OrderProcessor {
     List<Long> boothMenuIds =
         request.getOrderItems().stream().map(OrderItemCreateRequest::getBoothMenuId).toList();
     List<BoothMenu> boothMenus = getBoothMenus(boothMenuIds, boothMenuIds.size());
+    orderValidator.validateBoothMenusBelongToBooth(boothId, boothMenus);
 
     LocalDate today = LocalDate.now();
     BoothOperation boothOperation =

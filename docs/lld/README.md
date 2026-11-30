@@ -22,6 +22,7 @@
 | [LLD-0008](LLD-0008-statistics-sales-summary-tables.md) | 통계 매출 사전 집계 테이블 도입과 통계 조회 쿼리 전환 | 구현 완료 | 2026-11-30 | [#22](https://github.com/silversieon/likelion14th-festival-be-V2/issues/22) | [ADR-0006](../adr/ADR-0006-statistics-sales-pre-aggregation.md) | ③ 성능 개선 |
 | [LLD-0009](LLD-0009-statistics-hourly-sales-summary.md) | 시간 단위 매출 사전 집계와 총계·일별·시간대별 조회 전환 | 구현 완료 | 2026-11-30 | [#25](https://github.com/silversieon/likelion14th-festival-be-V2/issues/25) | [ADR-0007](../adr/ADR-0007-statistics-hourly-sales-pre-aggregation.md) | ③ 성능 개선 |
 | [LLD-0010](LLD-0010-order-booth-id-denormalization.md) | orders.booth_id 반정규화와 부스 주문 조회 전환 | 구현 완료 | 2026-11-30 | [#27](https://github.com/silversieon/likelion14th-festival-be-V2/issues/27) | [ADR-0008](../adr/ADR-0008-order-booth-id-denormalization.md) | ③ 성능 개선 |
+| [LLD-0011](LLD-0011-order-menu-booth-validation.md) | 주문 생성 시 메뉴의 부스 소속 검증 | 구현 완료 | 2026-11-30 | [#30](https://github.com/silversieon/likelion14th-festival-be-V2/issues/30) | 해당 없음 (사용자 지시 기반, policy 13.2) | 기타 (보안) |
 
 <!--
   행 예시 (첫 LLD 작성 시 위 안내 행을 지우고 이 형식으로 채운다):

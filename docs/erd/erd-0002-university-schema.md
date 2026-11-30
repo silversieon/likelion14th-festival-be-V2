@@ -11,7 +11,7 @@
 | 상태 | **활성** |
 | 작성일 | 2026-09-14 |
 | 대체 대상 | [`erd-0001-initial-schema.md`](erd-0001-initial-schema.md) (→ 대체됨) |
-| 기준 | `V1__init.sql` ~ **`V14__create_universities_and_departments.sql`** 전부 적용된 상태 |
+| 기준 | `V1__init.sql` ~ **`V14__create_universities_and_departments.sql`** 전부 적용된 상태 (V15~V22 후속 변경은 1.1 표와 3.6·5.1에 추가 기록) |
 | 관련 이슈 | [#3](https://github.com/silversieon/likelion14th-festival-be-V2/issues/3) |
 | 관련 문서 | [ADR-0001](../adr/ADR-0001-university-department-schema-and-auth-identity.md), [LLD-0001](../lld/LLD-0001-university-department-and-auth-identity.md), `docs/policy/development-policy.md`, `docs/api-spec/auth.md` |
 
@@ -50,6 +50,14 @@ V1~V13은 erd-0001 1.1과 동일하다. 이번에 추가된 것은 V14 하나다
 ⑥ NOT NULL → UNIQUE → FK 부여                     ← 매핑 실패 시 여기서 중단된다
 ⑦ 옛 department 컬럼 + legacy_code 제거
 ```
+
+**V14 이후 추가된 마이그레이션**
+
+| 버전 | 파일 | 내용 |
+|---|---|---|
+| V15 ~ V20 | `insert_universities` ~ `insert_booth_managers` | 전국 대학·학과·부스·번역·메뉴·매니저 데이터 적재 (스키마 변경 없음, ADR-0002·0003) |
+| V21 | `create_index_outbox` | `outbox (published_at, created_at)` 인덱스 |
+| **V22** | `create_sales_summary_tables` | **`booth_sales_summary`·`menu_sales_summary` 신설 + 완료 주문 백필** (ADR-0006, LLD-0008) |
 
 > ⚠️ **되돌릴 수 없다.** Flyway에 `undo`가 없고 ⑦에서 옛 컬럼이 사라진다. 실행 전 `booth` / `managers` / 주문 계열 백업이 유일한 롤백 수단이다.
 
@@ -146,6 +154,21 @@ erd-0001 3.4와 **동일하다. 변경 없음.**
 ### 3.5 global (횡단 관심사)
 
 `idempotency`, `order_idempotency`(레거시), `outbox` — erd-0001 3.5와 **동일하다. 변경 없음.**
+
+### 3.6 statistics (매출 사전 집계 — **V22 신규**, ADR-0006)
+
+통계 API가 요청마다 완료 주문 전체를 다시 집계하지 않도록, **주문이 완료/완료취소될 때 같은 트랜잭션에서 증감**하는 반정규화 테이블이다.
+원본(`orders`·`order_items`)에서 언제든 다시 만들 수 있다 (`scripts/perf/rebuild_sales_summary.sql`).
+
+| 테이블 | 컬럼 | 비고 |
+|---|---|---|
+| `booth_sales_summary` | `booth_id` BIGINT PK FK→`booth.id` (CASCADE), `total_sales` BIGINT, `order_count` BIGINT, `total_quantity` BIGINT | 부스별 완료 매출·주문 수·수량 |
+| `menu_sales_summary` | `booth_menu_id` BIGINT PK FK→`booth_menu.id` (CASCADE), `quantity` BIGINT, `sales` BIGINT | 메뉴별 완료 판매량·매출 |
+
+```
+booth 1 ── 0..1 booth_sales_summary
+booth_menu 1 ── 0..1 menu_sales_summary
+```
 
 ## 4. ERD 다이어그램
 
@@ -290,6 +313,9 @@ erDiagram
 | order_item_units | `order_item_id` | FK 부수 인덱스 | 변경 없음 |
 | idempotency / order_idempotency | `PRIMARY (idempotency_key)` | PK | 변경 없음 |
 | outbox | `PRIMARY (id)` | PK | 변경 없음 |
+| outbox | `idx_published_created (published_at, created_at)` | 조회 | V21 |
+| **booth_sales_summary** | `PRIMARY (booth_id)`, `idx_booth_sales_summary_rank (total_sales DESC, booth_id)` | PK + 조회(정렬) | **V22 신규** — 부스 매출 TOP N |
+| **menu_sales_summary** | `PRIMARY (booth_menu_id)`, `idx_menu_sales_summary_quantity (quantity DESC, sales DESC, booth_menu_id)`, `idx_menu_sales_summary_sales (sales DESC, quantity DESC, booth_menu_id)` | PK + 조회(정렬) | **V22 신규** — 메뉴 TOP N 판매량/수익 |
 
 ### 5.2 ⚠️ 조회용 보조 인덱스는 **여전히 하나도 없다**
 

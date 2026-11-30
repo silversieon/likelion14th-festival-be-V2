@@ -86,7 +86,7 @@ public class OrderProcessor {
         boothMenus.stream().collect(Collectors.toMap(BoothMenu::getId, Function.identity()));
     orderValidator.validateMenuPrice(request.getOrderItems(), boothMenuMap);
 
-    Order order = orderMapper.createOrderFromOrderCreateRequest(request);
+    Order order = orderMapper.createOrderFromOrderCreateRequest(request, booth);
     Order savedOrder = orderRepository.save(order);
 
     List<OrderItem> orderItems =

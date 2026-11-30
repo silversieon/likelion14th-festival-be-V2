@@ -58,6 +58,7 @@ V1~V13은 erd-0001 1.1과 동일하다. 이번에 추가된 것은 V14 하나다
 | V15 ~ V20 | `insert_universities` ~ `insert_booth_managers` | 전국 대학·학과·부스·번역·메뉴·매니저 데이터 적재 (스키마 변경 없음, ADR-0002·0003) |
 | V21 | `create_index_outbox` | `outbox (published_at, created_at)` 인덱스 |
 | **V22** | `create_sales_summary_tables` | **`booth_sales_summary`·`menu_sales_summary` 신설 + 완료 주문 백필** (ADR-0006, LLD-0008) |
+| **V24** | `add_booth_id_to_orders` | **`orders.booth_id` 반정규화 + 백필 + FK + 부스·상태·정렬키 인덱스 4개** (ADR-0008, LLD-0010) |
 | **V23** | `create_hourly_sales_summary` | **`hourly_sales_summary` 신설 + 완료 주문 시 단위 백필** (ADR-0007, LLD-0009) |
 
 > ⚠️ **되돌릴 수 없다.** Flyway에 `undo`가 없고 ⑦에서 옛 컬럼이 사라진다. 실행 전 `booth` / `managers` / 주문 계열 백업이 유일한 롤백 수단이다.
@@ -147,7 +148,10 @@ erd-0001 3.2와 **동일하다. 변경 없음.**
 
 erd-0001 3.4와 **동일하다. 변경 없음.**
 
-> ### ⚠️ `orders`에는 여전히 `booth_id`가 없다
+> ### ✅ V24로 해소 — `orders.booth_id` 추가 (ADR-0008)
+> 부스 소속은 이제 `orders.booth_id`(nullable, FK → `booth.id`)로 바로 판별한다. 아래는 V24 이전의 기록이다.
+>
+> ### (이전) ⚠️ `orders`에는 여전히 `booth_id`가 없다
 > 주문의 부스 소속은 **`orders → order_items → booth_menu → booth`** 3-hop 조인으로만 알 수 있다.
 > 이번 개편은 부스의 **식별자**를 바꿨을 뿐 이 조인 경로를 건드리지 않았다.
 > **여전히 대량 데이터에서 가장 먼저 무너질 지점**이며, AGENTS.md 1.4의 3번(성능)·4번(CQRS) 작업의 1순위 대상이다 (6.2).
@@ -317,6 +321,7 @@ erDiagram
 | outbox | `PRIMARY (id)` | PK | 변경 없음 |
 | outbox | `idx_published_created (published_at, created_at)` | 조회 | V21 |
 | **booth_sales_summary** | `PRIMARY (booth_id)`, `idx_booth_sales_summary_rank (total_sales DESC, booth_id)` | PK + 조회(정렬) | **V22 신규** — 부스 매출 TOP N |
+| **orders** | `idx_orders_booth_status_created / _modified / _completed / _canceled` = `(booth_id, order_status, 정렬키)` + FK `fk_orders_booth` | 조회(정렬) | **V24 신규** — 부스 주문 목록 4종·부스 매출 |
 | **hourly_sales_summary** | `PRIMARY (sales_hour)` | PK + 범위 조회 | **V23 신규** — 일별·시간대별 기간 조회 |
 | **menu_sales_summary** | `PRIMARY (booth_menu_id)`, `idx_menu_sales_summary_quantity (quantity DESC, sales DESC, booth_menu_id)`, `idx_menu_sales_summary_sales (sales DESC, quantity DESC, booth_menu_id)` | PK + 조회(정렬) | **V22 신규** — 메뉴 TOP N 판매량/수익 |
 

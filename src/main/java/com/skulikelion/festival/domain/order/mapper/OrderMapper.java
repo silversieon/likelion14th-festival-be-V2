@@ -45,13 +45,14 @@ public class OrderMapper {
 
   private final CursorCodec cursorCodec;
 
-  public Order createOrderFromOrderCreateRequest(OrderCreateRequest request) {
+  public Order createOrderFromOrderCreateRequest(OrderCreateRequest request, Booth booth) {
     return Order.builder()
         .tableNumber(request.getTableNumber())
         .numOfPeople(request.getNumOfPeople())
         .customerName(request.getCustomerName())
         .customerPhoneNumber(request.getCustomerPhoneNumber())
         .totalOrderPrice(request.getTotalOrderPrice())
+        .booth(booth)
         .build();
   }
 

@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 
+import com.skulikelion.festival.domain.booth.entity.Booth;
 import com.skulikelion.festival.domain.order.entity.enums.OrderCancelReason;
 import com.skulikelion.festival.domain.order.entity.enums.OrderStatus;
 import com.skulikelion.festival.domain.order.exception.OrderErrorCode;
@@ -53,6 +54,11 @@ public class Order extends BaseTimeEntity {
 
   @Enumerated(EnumType.STRING)
   private OrderCancelReason orderCancelReason;
+
+  /** 주문이 속한 부스. 생성 시 정해지고 바뀌지 않는다. (ADR-0008, LLD-0010 R1) */
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "booth_id")
+  private Booth booth;
 
   public void changeOrderStatus(OrderStatus newOrderStatus) {
     if (this.orderStatus == newOrderStatus) return;

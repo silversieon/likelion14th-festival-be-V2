@@ -28,6 +28,11 @@ python verify.py --target N            # V1~V18, 실패 시 종료 코드 1
 
 결과(`manifest.json`의 건수·id 구간, `load-report.json`의 소요 시간, `verify.py` 출력)는 이슈 #18과 ADR-0004 결과 표에 남긴다.
 
+## orders.booth_id (2026-12-01, ADR-0008 · #33)
+
+V24부터 `orders`에 `booth_id`가 있다. 생성기는 `orders_*.tsv` **마지막 열**에 주문의 부스를 쓰고, `load.py`가 이 열을 적재한다. `verify.py` V19가 `orders.booth_id`와 항목 부스의 일치를 확인한다.
+적재 후에는 매출 집계 재집계(`scripts/perf/rebuild_sales_summary.sql`)도 그대로 해야 한다.
+
 ## 단계 진행 현황
 
 | 단계 | 누적 주문 | 상태 | 비고 |

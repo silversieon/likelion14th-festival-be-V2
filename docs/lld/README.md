@@ -20,6 +20,7 @@
 | [LLD-0006](LLD-0006-order-hotspot-bulk-load.md) | 핫스팟 분포 주문 대량 적재 (Python 생성기 → CSV → LOAD DATA, 누적 5만→500만) | 확정 | 2026-10-12 | [#18](https://github.com/silversieon/likelion14th-festival-be-V2/issues/18) | [ADR-0004](../adr/ADR-0004-order-bulk-load-with-csv-load-data.md) | ② 대량 데이터 삽입 |
 | [LLD-0007](LLD-0007-statistics-search-prefix-keyset-cursor.md) | 부스 통계 검색 접두 일치 전환과 키셋 커서 페이지네이션 | 구현 완료 | 2026-11-10 | [#20](https://github.com/silversieon/likelion14th-festival-be-V2/issues/20) | [ADR-0005](../adr/ADR-0005-statistics-search-prefix-match-and-keyset-cursor.md) | ③ 성능 개선 |
 | [LLD-0008](LLD-0008-statistics-sales-summary-tables.md) | 통계 매출 사전 집계 테이블 도입과 통계 조회 쿼리 전환 | 구현 완료 | 2026-11-30 | [#22](https://github.com/silversieon/likelion14th-festival-be-V2/issues/22) | [ADR-0006](../adr/ADR-0006-statistics-sales-pre-aggregation.md) | ③ 성능 개선 |
+| [LLD-0009](LLD-0009-statistics-hourly-sales-summary.md) | 시간 단위 매출 사전 집계와 총계·일별·시간대별 조회 전환 | 확정 | 2026-11-30 | [#25](https://github.com/silversieon/likelion14th-festival-be-V2/issues/25) | [ADR-0007](../adr/ADR-0007-statistics-hourly-sales-pre-aggregation.md) | ③ 성능 개선 |
 
 <!--
   행 예시 (첫 LLD 작성 시 위 안내 행을 지우고 이 형식으로 채운다):

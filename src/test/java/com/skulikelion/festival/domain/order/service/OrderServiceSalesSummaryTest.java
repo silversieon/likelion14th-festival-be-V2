@@ -5,10 +5,12 @@ package com.skulikelion.festival.domain.order.service;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
@@ -58,14 +60,18 @@ class OrderServiceSalesSummaryTest {
     return new AuthPrincipal(1024L, DEPARTMENT_ID, 1L, Role.BOOTH_MANAGER);
   }
 
+  private static final LocalDateTime COMPLETED_AT = LocalDateTime.of(2026, 5, 13, 19, 37);
+
   private void orderIn(OrderStatus status) {
     Order order = mock(Order.class);
     given(order.getOrderStatus()).willReturn(status);
+    lenient().when(order.getCompletedAt()).thenReturn(COMPLETED_AT);
+    lenient().when(order.getTotalOrderPrice()).thenReturn(39000);
     given(orderRepository.findById(ORDER_ID)).willReturn(Optional.of(order));
   }
 
   @Test
-  @DisplayName("상태가 실제로 바뀌면 이전·이후 상태를 매출 집계에 넘긴다")
+  @DisplayName("상태가 실제로 바뀌면 엔티티의 완료 시각·주문 금액과 이전·이후 상태를 매출 집계에 넘긴다")
   void appliesSalesSummary_whenStatusChanges() {
     AuthPrincipal principal = manager();
     orderIn(OrderStatus.COOKING);
@@ -73,7 +79,8 @@ class OrderServiceSalesSummaryTest {
     orderService.updateOrderStatus(principal, ORDER_ID, OrderStatus.COMPLETED);
 
     verify(salesSummaryService)
-        .applyStatusChange(ORDER_ID, OrderStatus.COOKING, OrderStatus.COMPLETED);
+        .applyStatusChange(
+            ORDER_ID, COMPLETED_AT, 39000, OrderStatus.COOKING, OrderStatus.COMPLETED);
   }
 
   @Test
@@ -84,6 +91,6 @@ class OrderServiceSalesSummaryTest {
 
     orderService.updateOrderStatus(principal, ORDER_ID, OrderStatus.COMPLETED);
 
-    verify(salesSummaryService, never()).applyStatusChange(any(), any(), any());
+    verify(salesSummaryService, never()).applyStatusChange(any(), any(), any(), any(), any());
   }
 }

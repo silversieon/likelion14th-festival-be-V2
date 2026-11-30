@@ -3,6 +3,8 @@
  */
 package com.skulikelion.festival.domain.statistics.repository;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -66,4 +68,24 @@ public interface SalesSummaryRepository extends Repository<Order, Long> {
           """,
       nativeQuery = true)
   int applyMenuSales(@Param("orderId") Long orderId, @Param("sign") int sign);
+
+  /** 완료 시각의 시 버킷 {@code salesHour}에 주문 금액·건수를 {@code sign}(+1/−1)배만큼 반영한다. (LLD-0009) */
+  @Modifying
+  @Query(
+      value =
+          """
+          INSERT INTO hourly_sales_summary (sales_hour, total_sales, order_count)
+          SELECT dt.sales_hour, dt.delta_sales, dt.delta_order_count FROM (
+            SELECT :salesHour AS sales_hour,
+                   :sign * :totalOrderPrice AS delta_sales,
+                   :sign AS delta_order_count
+          ) dt
+          ON DUPLICATE KEY UPDATE total_sales = hourly_sales_summary.total_sales + dt.delta_sales,
+                                  order_count = hourly_sales_summary.order_count + dt.delta_order_count
+          """,
+      nativeQuery = true)
+  int applyHourlySales(
+      @Param("salesHour") LocalDateTime salesHour,
+      @Param("totalOrderPrice") long totalOrderPrice,
+      @Param("sign") int sign);
 }

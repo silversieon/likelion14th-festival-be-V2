@@ -3,6 +3,9 @@
  */
 package com.skulikelion.festival.domain.statistics.service;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,15 +34,24 @@ public class SalesSummaryServiceImpl implements SalesSummaryService {
 
   @Override
   @Transactional
-  public void applyStatusChange(Long orderId, OrderStatus previousStatus, OrderStatus newStatus) {
+  public void applyStatusChange(
+      Long orderId,
+      LocalDateTime completedAt,
+      Integer totalOrderPrice,
+      OrderStatus previousStatus,
+      OrderStatus newStatus) {
     boolean wasCompleted = previousStatus == OrderStatus.COMPLETED;
     boolean isCompleted = newStatus == OrderStatus.COMPLETED;
     if (wasCompleted == isCompleted) {
       return;
     }
     int sign = isCompleted ? ADD : SUBTRACT;
-    // 잠금 순서를 항상 부스 → 메뉴로 고정해 교착 가능성을 줄인다 (LLD-0008 11장)
+    // 잠금 순서를 항상 부스 → 메뉴 → 시 버킷으로 고정해 교착 가능성을 줄인다 (LLD-0008 11장, LLD-0009 11장)
     salesSummaryRepository.applyBoothSales(orderId, sign);
     salesSummaryRepository.applyMenuSales(orderId, sign);
+    if (completedAt != null) {
+      salesSummaryRepository.applyHourlySales(
+          completedAt.truncatedTo(ChronoUnit.HOURS), totalOrderPrice.longValue(), sign);
+    }
   }
 }

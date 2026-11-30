@@ -277,7 +277,12 @@ public class OrderServiceImpl implements OrderService {
         orderId,
         previousStatus,
         newOrderStatus);
-    salesSummaryService.applyStatusChange(orderId, previousStatus, newOrderStatus);
+    salesSummaryService.applyStatusChange(
+        orderId,
+        order.getCompletedAt(),
+        order.getTotalOrderPrice(),
+        previousStatus,
+        newOrderStatus);
     eventPublisher.publishEvent(
         new OrderStatusChangedEvent(booth.getId(), orderId, previousStatus, newOrderStatus, order));
   }

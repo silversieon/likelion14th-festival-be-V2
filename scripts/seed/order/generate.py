@@ -338,7 +338,7 @@ def generate(target: int, seed: int, chunk: int, out: Path, force: bool) -> dict
             phone = f"010-{rng.randrange(10000):04d}-{rng.randrange(10000):04d}"
             o_lines.append(f"{order_id}\t{rng.randint(1, 30)}\t{rng.randint(1, 6)}\t{names[rng.randrange(500)]}\t"
                            f"{phone}\t{total}\t{completed}\t{canceled}\t{status}\t{reason}\t{fmt(created)}\t"
-                           f"{fmt(modified)}\n")
+                           f"{fmt(modified)}\t{booth_id}\n")
 
         files = {}
         for table, lines in (("orders", o_lines), ("order_items", i_lines), ("order_item_units", u_lines)):

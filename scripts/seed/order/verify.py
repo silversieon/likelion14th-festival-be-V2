@@ -1,4 +1,4 @@
-"""[4] 단계 검증 (LLD-0006 13.2) — V1~V18을 확인하고 하나라도 실패하면 종료 코드 1.
+"""[4] 단계 검증 (LLD-0006 13.2) — V1~V19를 확인하고 하나라도 실패하면 종료 코드 1.
 
 사용: python verify.py --target 50000
 """
@@ -151,6 +151,15 @@ def main() -> None:
         SELECT COUNT(*) FROM order_items oi JOIN booth_menu bm ON bm.id = oi.booth_menu_id
         WHERE oi.id > {lo_item} AND (bm.is_sold_out = 1 OR bm.price = 0)""")
     check("V18", "품절·0원 메뉴를 쓴 신규 항목", f"{v18}", v18 == 0)
+
+    # V19: orders.booth_id(ADR-0008)가 그 주문 항목의 부스와 같아야 한다. 항목 없는 옛 주문은 대상이 아니다.
+    v19 = query_int(f"""
+        SELECT COUNT(*) FROM orders o
+        JOIN (SELECT oi.order_id, MIN(bm.booth_id) AS booth_id
+              FROM order_items oi JOIN booth_menu bm ON bm.id = oi.booth_menu_id
+              WHERE oi.order_id > {lo_order} GROUP BY oi.order_id) x ON x.order_id = o.id
+        WHERE NOT (o.booth_id <=> x.booth_id)""")
+    check("V19", "orders.booth_id ≠ 항목 부스인 주문", f"{v19}", v19 == 0)
 
     width = max(len(r[1]) for r in results)
     for code, name, actual, ok in results:

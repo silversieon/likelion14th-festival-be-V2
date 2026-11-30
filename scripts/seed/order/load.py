@@ -16,7 +16,7 @@ from common import IN_CONTAINER_DIR, ToolError, docker_cp, docker_exec, execute,
 
 COLUMNS = {
     "orders": "(id, table_number, num_of_people, customer_name, customer_phone_number, total_order_price, "
-              "completed_at, canceled_at, order_status, order_cancel_reason, created_at, modified_at)",
+              "completed_at, canceled_at, order_status, order_cancel_reason, created_at, modified_at, booth_id)",
     "order_items": "(id, quantity, menu_price, total_order_item_price, order_id, booth_menu_id)",
     "order_item_units": "(id, is_served, order_item_id)",
 }

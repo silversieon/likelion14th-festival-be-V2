@@ -311,7 +311,8 @@ LOAD DATA INFILE '/var/lib/mysql-files/order-seed/orders_000.tsv'
 INTO TABLE orders CHARACTER SET utf8mb4
 FIELDS TERMINATED BY '\t' ESCAPED BY '\\' LINES TERMINATED BY '\n'
 (id, table_number, num_of_people, customer_name, customer_phone_number, total_order_price,
- completed_at, canceled_at, order_status, order_cancel_reason, created_at, modified_at);
+ completed_at, canceled_at, order_status, order_cancel_reason, created_at, modified_at, booth_id);
+-- booth_id: 2026-12-01 추가 (ADR-0008, #33). 이전 단계 파일에는 이 열이 없다
 
 LOAD DATA INFILE '/var/lib/mysql-files/order-seed/order_items_000.tsv'
 INTO TABLE order_items FIELDS TERMINATED BY '\t' LINES TERMINATED BY '\n'

@@ -42,6 +42,7 @@
 | [ADR-0004](ADR-0004-order-bulk-load-with-csv-load-data.md) | 핫스팟 분포 주문 데이터는 Python 생성기 → CSV → `LOAD DATA INFILE`로 단계 적재한다 | 승인됨 | 2026-10-12 | 옵션 3 | 2026-10-12 | [#18](https://github.com/silversieon/likelion14th-festival-be-V2/issues/18) | ② 대량 데이터 삽입 |
 | [ADR-0005](ADR-0005-statistics-search-prefix-match-and-keyset-cursor.md) | 부스 통계 검색은 접두 일치로 바꾸고, 기존 집계 쿼리 위에 키셋 커서를 얹는다 | 승인됨 | 2026-11-10 | 옵션 1 | 2026-11-10 | [#20](https://github.com/silversieon/likelion14th-festival-be-V2/issues/20) | ③ 성능 개선 |
 | [ADR-0006](ADR-0006-statistics-sales-pre-aggregation.md) | 통계 매출 집계는 요청마다 다시 계산하지 않고, 주문 완료 시점에 미리 쌓아 둔 집계 테이블에서 읽는다 | 승인됨 | 2026-11-30 | 옵션 2 | 2026-11-30 | [#22](https://github.com/silversieon/likelion14th-festival-be-V2/issues/22) | ③ 성능 개선 |
+| [ADR-0007](ADR-0007-statistics-hourly-sales-pre-aggregation.md) | 매출 총계·일별·시간대별 통계도 시간 단위 사전 집계 테이블에서 읽는다 | 승인됨 | 2026-11-30 | 옵션 2 | 2026-11-30 | [#25](https://github.com/silversieon/likelion14th-festival-be-V2/issues/25) | ③ 성능 개선 |
 
 <!--
   행 예시 (첫 ADR 작성 시 위 안내 행을 지우고 이 형식으로 채운다):

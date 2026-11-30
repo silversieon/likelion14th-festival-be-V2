@@ -22,25 +22,19 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-        SELECT DISTINCT new com.skulikelion.festival.domain.order.dto.response.WaitingOrderResponse(
-            o.id,
-                o.tableNumber,
-                    o.numOfPeople,
-                o.customerName,
-                    o.customerPhoneNumber,
-                        o.createdAt,
-                            o.totalOrderPrice
-                                ) FROM OrderItem oi
-            JOIN oi.order o
-                JOIN oi.boothMenu bm
-                    WHERE bm.booth.id = :boothId
-                        AND oi.order.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.WAITING
-                          AND ( :lastCreatedAt IS NULL OR
-                              o.createdAt > :lastCreatedAt
-                              OR (o.createdAt = :lastCreatedAt AND o.id > :lastOrderId))
-                            ORDER BY o.createdAt ASC
-                                LIMIT :sizePlusOne
-    """)
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.WaitingOrderResponse(
+          o.id, o.tableNumber, o.numOfPeople, o.customerName,
+          o.customerPhoneNumber, o.createdAt, o.totalOrderPrice)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.WAITING
+        AND (:lastCreatedAt IS NULL
+             OR o.createdAt > :lastCreatedAt
+             OR (o.createdAt = :lastCreatedAt AND o.id > :lastOrderId))
+      ORDER BY o.createdAt ASC, o.id ASC
+      LIMIT :sizePlusOne
+      """)
   List<WaitingOrderResponse> findWaitingOrdersByBoothId(
       @Param("boothId") Long boothId,
       @Param("lastCreatedAt") LocalDateTime lastCreatedAt,
@@ -49,26 +43,19 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-        SELECT DISTINCT new com.skulikelion.festival.domain.order.dto.response.CookingOrderResponse(
-          o.id,
-             o.tableNumber,
-                    o.numOfPeople,
-            o.customerName,
-              o.customerPhoneNumber,
-                o.createdAt,
-                  o.totalOrderPrice,
-                    o.modifiedAt
-          ) FROM OrderItem oi
-        JOIN oi.order o
-          JOIN oi.boothMenu bm
-            WHERE bm.booth.id = :boothId
-              AND oi.order.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COOKING
-                AND (:lastModifiedAt IS NULL OR
-                  o.modifiedAt > :lastModifiedAt
-                    OR (o.modifiedAt = :lastModifiedAt AND o.id > :lastOrderId))
-                ORDER BY oi.order.modifiedAt ASC
-                  LIMIT :sizePlusOne
-  """)
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.CookingOrderResponse(
+          o.id, o.tableNumber, o.numOfPeople, o.customerName,
+          o.customerPhoneNumber, o.createdAt, o.totalOrderPrice, o.modifiedAt)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COOKING
+        AND (:lastModifiedAt IS NULL
+             OR o.modifiedAt > :lastModifiedAt
+             OR (o.modifiedAt = :lastModifiedAt AND o.id > :lastOrderId))
+      ORDER BY o.modifiedAt ASC, o.id ASC
+      LIMIT :sizePlusOne
+      """)
   List<CookingOrderResponse> findCookingOrdersByBoothId(
       @Param("boothId") Long boothId,
       @Param("lastModifiedAt") LocalDateTime lastModifiedAt,
@@ -77,29 +64,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-    SELECT DISTINCT new com.skulikelion.festival.domain.order.dto.response.CompletedOrderResponse(
-        o.id,
-        o.tableNumber,
-        o.numOfPeople,
-        o.customerName,
-        o.customerPhoneNumber,
-        o.totalOrderPrice,
-        o.createdAt,
-        o.completedAt
-    ) FROM OrderItem oi
-    JOIN oi.order o
-    JOIN oi.boothMenu bm
-    WHERE bm.booth.id = :boothId
-    AND oi.order.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
-    AND (:orderDate IS NULL OR FUNCTION('DATE', o.createdAt) = :orderDate)
-    AND (:keyword IS NULL OR o.customerName LIKE CONCAT('%', :keyword, '%')
-        OR o.customerPhoneNumber LIKE CONCAT('%', :keyword, '%'))
-    AND (:lastCompletedAt IS NULL OR
-       o.completedAt < :lastCompletedAt
-       OR (o.completedAt = :lastCompletedAt AND o.id < :lastOrderId))
-    ORDER BY o.completedAt DESC
-    LIMIT :sizePlusOne
-""")
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.CompletedOrderResponse(
+          o.id, o.tableNumber, o.numOfPeople, o.customerName,
+          o.customerPhoneNumber, o.totalOrderPrice, o.createdAt, o.completedAt)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
+        AND (:orderDate IS NULL OR FUNCTION('DATE', o.createdAt) = :orderDate)
+        AND (:keyword IS NULL OR o.customerName LIKE CONCAT('%', :keyword, '%')
+             OR o.customerPhoneNumber LIKE CONCAT('%', :keyword, '%'))
+        AND (:lastCompletedAt IS NULL
+             OR o.completedAt < :lastCompletedAt
+             OR (o.completedAt = :lastCompletedAt AND o.id < :lastOrderId))
+      ORDER BY o.completedAt DESC, o.id DESC
+      LIMIT :sizePlusOne
+      """)
   List<CompletedOrderResponse> findCompletedOrdersByBoothIdAndDateAndKeyword(
       @Param("boothId") Long boothId,
       @Param("orderDate") LocalDate orderDate,
@@ -110,30 +90,23 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-    SELECT DISTINCT new com.skulikelion.festival.domain.order.dto.response.CanceledOrderResponse(
-        o.id,
-        o.tableNumber,
-        o.numOfPeople,
-        o.customerName,
-        o.customerPhoneNumber,
-        o.totalOrderPrice,
-        o.createdAt,
-        o.canceledAt,
-        o.orderCancelReason
-    ) FROM OrderItem oi
-    JOIN oi.order o
-    JOIN oi.boothMenu bm
-    WHERE bm.booth.id = :boothId
-    AND oi.order.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.CANCELED
-    AND (:orderDate IS NULL OR FUNCTION('DATE', o.createdAt) = :orderDate)
-    AND (:keyword IS NULL OR o.customerName LIKE CONCAT('%', :keyword, '%')
-        OR o.customerPhoneNumber LIKE CONCAT('%', :keyword, '%'))
-        AND (:lastCanceledAt IS NULL OR
-        o.canceledAt < :lastCanceledAt
-        OR (o.canceledAt = :lastCanceledAt AND o.id < :lastOrderId))
-    ORDER BY o.canceledAt DESC
-    LIMIT :sizePlusOne
-""")
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.CanceledOrderResponse(
+          o.id, o.tableNumber, o.numOfPeople, o.customerName,
+          o.customerPhoneNumber, o.totalOrderPrice, o.createdAt, o.canceledAt,
+          o.orderCancelReason)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.CANCELED
+        AND (:orderDate IS NULL OR FUNCTION('DATE', o.createdAt) = :orderDate)
+        AND (:keyword IS NULL OR o.customerName LIKE CONCAT('%', :keyword, '%')
+             OR o.customerPhoneNumber LIKE CONCAT('%', :keyword, '%'))
+        AND (:lastCanceledAt IS NULL
+             OR o.canceledAt < :lastCanceledAt
+             OR (o.canceledAt = :lastCanceledAt AND o.id < :lastOrderId))
+      ORDER BY o.canceledAt DESC, o.id DESC
+      LIMIT :sizePlusOne
+      """)
   List<CanceledOrderResponse> findCanceledOrdersByBoothIdAndDateAndKeyword(
       @Param("boothId") Long boothId,
       @Param("orderDate") LocalDate orderDate,
@@ -144,38 +117,24 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-    SELECT new com.skulikelion.festival.domain.order.dto.response.SalesResponse(
-        SUM(o.totalOrderPrice)
-    )
-    FROM Order o
-    WHERE o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
-    AND EXISTS (
-        SELECT 1
-        FROM OrderItem oi
-        JOIN oi.boothMenu bm
-        WHERE oi.order = o
-        AND bm.booth.id = :boothId
-    )
-""")
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.SalesResponse(SUM(o.totalOrderPrice))
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
+      """)
   SalesResponse findCompletedOrderTotalAmountByBoothId(@Param("boothId") Long boothId);
 
   @Query(
       """
-    SELECT new com.skulikelion.festival.domain.order.dto.response.SalesResponse(
-        SUM(o.totalOrderPrice)
-    )
-    FROM Order o
-    WHERE o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
-    AND o.completedAt >= :startDate
-    AND o.completedAt < :endDate
-    AND EXISTS (
-        SELECT 1
-        FROM OrderItem oi
-        JOIN oi.boothMenu bm
-        WHERE oi.order = o
-        AND bm.booth.id = :boothId
-    )
-""")
+
+      SELECT new com.skulikelion.festival.domain.order.dto.response.SalesResponse(SUM(o.totalOrderPrice))
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
+        AND o.completedAt >= :startDate
+        AND o.completedAt < :endDate
+      """)
   SalesResponse findCompletedOrderTotalAmountByBoothIdAndDate(
       @Param("boothId") Long boothId,
       @Param("startDate") LocalDateTime startDate,
@@ -183,34 +142,24 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
   @Query(
       """
-    SELECT COALESCE(SUM(o.totalOrderPrice), 0L)
-    FROM Order o
-    WHERE o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
-    AND EXISTS (
-        SELECT 1
-        FROM OrderItem oi
-        JOIN oi.boothMenu bm
-        WHERE oi.order = o
-        AND bm.booth.id = :boothId
-    )
-""")
+
+      SELECT COALESCE(SUM(o.totalOrderPrice), 0L)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
+      """)
   Long findTotalSalesByBoothId(@Param("boothId") Long boothId);
 
   @Query(
       """
-    SELECT COALESCE(SUM(o.totalOrderPrice), 0L)
-    FROM Order o
-    WHERE o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
-    AND o.completedAt >= :startDate
-    AND o.completedAt < :endDate
-    AND EXISTS (
-        SELECT 1
-        FROM OrderItem oi
-        JOIN oi.boothMenu bm
-        WHERE oi.order = o
-        AND bm.booth.id = :boothId
-    )
-""")
+
+      SELECT COALESCE(SUM(o.totalOrderPrice), 0L)
+      FROM Order o
+      WHERE o.booth.id = :boothId
+        AND o.orderStatus = com.skulikelion.festival.domain.order.entity.enums.OrderStatus.COMPLETED
+        AND o.completedAt >= :startDate
+        AND o.completedAt < :endDate
+      """)
   Long findTotalSalesByBoothIdAndDateBetween(
       @Param("boothId") Long boothId,
       @Param("startDate") LocalDateTime startDate,
